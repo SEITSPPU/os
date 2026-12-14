@@ -1,0 +1,228 @@
+#include <stdio.h>
+#include <stdlib.h>
+#define MAX 10
+int n, nor;
+int allocation[MAX][MAX];
+int maximum[MAX][MAX];
+int need[MAX][MAX];
+int available[MAX];
+int safeSequence[MAX];
+int isSafe(void)
+{
+int work[MAX], finish[MAX] = {0};
+int count = 0, i, j, found;
+for (j = 0; j < nor; j++)
+    work[j] = available[j];
+
+while (count < n)
+{
+    found = 0;
+
+    for (i = 0; i < n; i++)
+    {
+        if (!finish[i])
+        {
+            for (j = 0; j < nor; j++)
+            {
+                if (need[i][j] > work[j])
+                    break;
+            }
+
+            if (j == nor)
+            {
+                for (j = 0; j < nor; j++)
+                    work[j] += allocation[i][j];
+
+                safeSequence[count++] = i;
+                finish[i] = 1;
+                found = 1;
+            }
+        }
+    }
+
+    if (!found)
+        return 0;
+}
+
+return 1;
+}
+void printDetails(void)
+{
+int i, j;
+printf("\nPID\tAllocation\tMaximum\t\tNeed\n");
+
+for (i = 0; i < n; i++)
+{
+    printf("P%d\t", i);
+
+    for (j = 0; j < nor; j++)
+        printf("%d ", allocation[i][j]);
+
+    printf("\t\t");
+
+    for (j = 0; j < nor; j++)
+        printf("%d ", maximum[i][j]);
+
+    printf("\t\t");
+
+    for (j = 0; j < nor; j++)
+        printf("%d ", need[i][j]);
+
+    printf("\n");
+}
+
+printf("Available: ");
+for (j = 0; j < nor; j++)
+    printf("%d ", available[j]);
+
+printf("\n");
+}
+int main(void)
+{
+int i, j, choice, pid;
+int request[MAX];
+int safe;
+printf("Enter the number of processes and resources: ");
+scanf("%d %d", &n, &nor);
+
+if (n < 1 || n > MAX || nor < 1 || nor > MAX)
+{
+    printf("Enter values between 1 and %d.\n", MAX);
+    return 1;
+}
+
+printf("Enter the available instances of each resource:\n");
+for (j = 0; j < nor; j++)
+    scanf("%d", &available[j]);
+
+for (i = 0; i < n; i++)
+{
+    printf("Enter allocation for P%d:\n", i);
+    for (j = 0; j < nor; j++)
+        scanf("%d", &allocation[i][j]);
+
+    printf("Enter maximum demand for P%d:\n", i);
+    for (j = 0; j < nor; j++)
+        scanf("%d", &maximum[i][j]);
+
+    for (j = 0; j < nor; j++)
+    {
+        if (allocation[i][j] < 0 ||
+            maximum[i][j] < allocation[i][j])
+        {
+            printf("Invalid allocation or maximum demand.\n");
+            return 1;
+        }
+
+        need[i][j] = maximum[i][j] - allocation[i][j];
+    }
+}
+
+do
+{
+    printf("\n1. New Request");
+    printf("\n2. Safe State or Not");
+    printf("\n3. Print");
+    printf("\n4. Exit");
+    printf("\nEnter your choice: ");
+    scanf("%d", &choice);
+
+    switch (choice)
+    {
+        case 1:
+            printf("Enter requesting process ID (0 to %d): ", n - 1);
+            scanf("%d", &pid);
+
+            if (pid < 0 || pid >= n)
+            {
+                printf("Invalid process ID.\n");
+                break;
+            }
+
+            printf("Enter request for each resource:\n");
+            for (j = 0; j < nor; j++)
+                scanf("%d", &request[j]);
+
+            safe = 1;
+
+            for (j = 0; j < nor; j++)
+            {
+                if (request[j] < 0 ||
+                    request[j] > need[pid][j])
+                {
+                    safe = 0;
+                    printf("Request exceeds process need.\n");
+                    break;
+                }
+
+                if (request[j] > available[j])
+                {
+                    safe = 0;
+                    printf("Resources unavailable; process must wait.\n");
+                    break;
+                }
+            }
+
+            if (!safe)
+                break;
+
+            for (j = 0; j < nor; j++)
+            {
+                available[j] -= request[j];
+                allocation[pid][j] += request[j];
+                need[pid][j] -= request[j];
+            }
+
+            if (isSafe())
+            {
+                printf("Request granted. System remains safe.\n");
+            }
+            else
+            {
+                for (j = 0; j < nor; j++)
+                {
+                    available[j] += request[j];
+                    allocation[pid][j] -= request[j];
+                    need[pid][j] += request[j];
+                }
+
+                printf("Request denied. System would be unsafe.\n");
+            }
+            break;
+
+        case 2:
+            if (isSafe())
+            {
+                printf("The system is in a safe state.\nSafe sequence: ");
+                for (i = 0; i < n; i++)
+                    printf("P%d%s", safeSequence[i],
+                           i == n - 1 ? "\n" : " -> ");
+            }
+            else
+            {
+                printf("The system is NOT in a safe state.\n");
+            }
+            break;
+
+        case 3:
+            printDetails();
+            break;
+
+        case 4:
+            printf("Exiting program.\n");
+            break;
+
+        default:
+            printf("Invalid choice.\n");
+    }
+
+} while (choice != 4);
+
+return 0;
+}
+
+
+
+gcc bankers.c -o bankers
+./bankers
+

@@ -1,0 +1,95 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+#define SIZE 100
+
+int main() {
+    int pipe1[2], pipe2[2];
+    pid_t pid;
+    char filename[SIZE];
+    char buffer[SIZE];
+    FILE *fp;
+
+    // Create pipe 1 and pipe 2
+    if (pipe(pipe1) == -1 || pipe(pipe2) == -1) {
+        perror("Pipe Creation Failed");
+        exit(1);
+    }
+
+    printf("IN PARENT PROCESS\n\n");
+    printf("Enter name of file:");
+    scanf("%s", filename);
+
+    printf("Filename is being sent by Parent Process to Child Process through Pipe 1...\n\n");
+    printf("Contents of %s are being received by Parent Process through Pipe 2...\n\n", filename);
+
+    pid = fork();
+
+    if (pid < 0) {
+        perror("Fork Failed");
+        exit(1);
+    }
+
+    if (pid > 0) {
+        // Parent Process
+        close(pipe1[0]); // Close read end of pipe 1
+        close(pipe2[1]); // Close write end of pipe 2
+
+        // Send filename to child
+        write(pipe1[1], filename, sizeof(filename));
+        close(pipe1[1]);
+
+        // Wait for child process to complete printing setup logs
+        wait(NULL);
+
+        printf("IN PARENT PROCESS\n\n");
+        printf("Received Message:\n\n");
+
+        // Read and display content sent from child via pipe 2
+        while (read(pipe2[0], buffer, sizeof(buffer)) > 0) {
+            printf("%s", buffer);
+        }
+
+        close(pipe2[0]);
+    } else {
+        // Child Process
+        close(pipe1[1]); // Close write end of pipe 1
+        close(pipe2[0]); // Close read end of pipe 2
+
+        // Read filename sent by parent
+        read(pipe1[0], buffer, sizeof(buffer));
+        close(pipe1[0]);
+
+        printf("Filename '%s' is being read by Child Process through Pipe 1...\n\n", buffer);
+        printf("Contents of %s are being sent to Parent Process through Pipe 2...\n", buffer);
+
+        // Open file and write its contents into pipe 2
+        fp = fopen(buffer, "r");
+        if (fp == NULL) {
+            perror("Error opening file");
+            exit(1);
+        }
+
+        char fileLine[SIZE];
+        while (fgets(fileLine, sizeof(fileLine), fp) != NULL) {
+            write(pipe2[1], fileLine, sizeof(fileLine));
+        }
+
+        fclose(fp);
+        close(pipe2[1]);
+        exit(0);
+    }
+
+    return 0;
+}
+
+
+
+
+
+gcc pipe.c -o pipe_demo          
+printf "hello\nthis is a test\n" > test.txt     
+./pipe_demo

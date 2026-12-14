@@ -1,0 +1,139 @@
+#!/bin/bash
+
+echo "ENTER ADDRESS BOOK NAME:"
+read -r fname
+
+if [ ! -f "$fname" ]; then
+    printf "NAME\tID\tDOB\tADDRESS\tMOB_NO\tSALARY\n" > "$fname"
+    echo "ADDRESS BOOK CREATED"
+fi
+
+while true
+do
+    echo
+    echo "ADDRESS BOOK MENU"
+    echo "1. CREATE ADDRESS BOOK (ADD RECORDS)"
+    echo "2. VIEW ADDRESS BOOK"
+    echo "3. INSERT A RECORD"
+    echo "4. DELETE A RECORD"
+    echo "5. MODIFY A RECORD"
+    echo "6. SEARCH A RECORD"
+    echo "7. EXIT FROM ADDRESS BOOK"
+    echo "ENTER YOUR CHOICE:"
+    read -r ch
+
+    case "$ch" in
+        1|3)
+            if [ "$ch" = "1" ]; then
+                echo "ENTER NUMBER OF RECORDS:"
+                read -r n
+            else
+                n=1
+            fi
+
+            for ((i=0; i<n; i++))
+            do
+                echo "ENTER NAME OF EMPLOYEE:"
+                read -r ename
+                echo "ENTER ID OF EMPLOYEE:"
+                read -r eid
+                echo "ENTER DOB OF EMPLOYEE:"
+                read -r edob
+                echo "ENTER ADDRESS OF EMPLOYEE:"
+                read -r eadd
+                echo "ENTER MOBILE NO. OF EMPLOYEE:"
+                read -r emob
+                echo "ENTER SALARY OF EMPLOYEE:"
+                read -r esal
+
+                printf "%s\t%s\t%s\t%s\t%s\t%s\n" \
+                    "$ename" "$eid" "$edob" "$eadd" "$emob" "$esal" >> "$fname"
+
+                echo "RECORD SAVED"
+            done
+            ;;
+
+        2)
+            column -t -s $'\t' "$fname"
+            ;;
+
+        4)
+            echo "ENTER EMPLOYEE ID TO BE DELETED:"
+            read -r eid
+
+            if awk -F '\t' -v id="$eid" \
+                'NR > 1 && $2 == id {found=1} END {exit !found}' "$fname"
+            then
+                awk -F '\t' -v id="$eid" \
+                    'BEGIN {OFS="\t"} NR == 1 || $2 != id' "$fname" > "$fname.tmp" &&
+                    mv -- "$fname.tmp" "$fname"
+                echo "RECORD DELETED"
+            else
+                echo "RECORD DOES NOT EXIST"
+            fi
+            ;;
+
+        5)
+            echo "ENTER EMPLOYEE ID TO BE MODIFIED:"
+            read -r eid
+
+            if awk -F '\t' -v id="$eid" \
+                'NR > 1 && $2 == id {found=1} END {exit !found}' "$fname"
+            then
+                echo "ENTER NEW DETAILS"
+
+                echo "ENTER NAME:"
+                read -r ename
+                echo "ENTER ID:"
+                read -r newid
+                echo "ENTER DOB:"
+                read -r edob
+                echo "ENTER ADDRESS:"
+                read -r eadd
+                echo "ENTER MOBILE NO.:"
+                read -r emob
+                echo "ENTER SALARY:"
+                read -r esal
+
+                awk -F '\t' -v id="$eid" \
+                    'BEGIN {OFS="\t"} NR == 1 || $2 != id' "$fname" > "$fname.tmp" &&
+                    printf "%s\t%s\t%s\t%s\t%s\t%s\n" \
+                    "$ename" "$newid" "$edob" "$eadd" "$emob" "$esal" >> "$fname.tmp" &&
+                    mv -- "$fname.tmp" "$fname"
+
+                echo "RECORD MODIFIED"
+            else
+                echo "RECORD DOES NOT EXIST"
+            fi
+            ;;
+
+        6)
+            echo "ENTER EMPLOYEE ID TO BE SEARCHED:"
+            read -r eid
+
+            awk -F '\t' -v id="$eid" \
+                'NR == 1 || $2 == id {print; if (NR > 1) found=1}
+                 END {if (!found) print "RECORD DOES NOT EXIST"}' "$fname" |
+                column -t -s $'\t'
+            ;;
+
+        7)
+            echo "EXITING ADDRESS BOOK"
+            break
+            ;;
+
+        *)
+            echo "INVALID CHOICE. PLEASE TRY AGAIN."
+            ;;
+    esac
+done
+
+
+
+
+
+
+
+
+chmod +x addressbook.sh
+./addressbook.sh          
