@@ -1,109 +1,121 @@
-#include<stdio.h>
-#include<stdlib.h>
-#include<sys/syscall.h>
-#include<pthread.h>
-#include<semaphore.h>
-#include<unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <unistd.h>
 
-void *producer();
-void *consumer();
-typedef struct{
-        int buff[20];
-        sem_t full,empty;
-        
-}shared;
-shared sh;
-int item;
-int in=0,out=0;
-sem_t mutex;
-int main()
+#define BUFFER_SIZE 5
+
+int buffer[BUFFER_SIZE];
+int in = 0;
+int out = 0;
+
+/* Counting Semaphores */
+sem_t empty;
+sem_t full;
+
+/* Mutex */
+pthread_mutex_t mutex;
+
+/* Producer Function */
+void *producer(void *arg)
 {
-        pthread_t ptid1,ptid2,ctid1;
-        sem_init(&sh.empty,0,20);
-        sem_init(&sh.full,0,0);
-        sem_init(&mutex,0,1);
-        
-        pthread_create(&ptid1,NULL,producer,NULL);
-        pthread_create(&ptid2,NULL,producer,NULL);
-        pthread_create(&ctid1,NULL,consumer,NULL);
-        
-        pthread_join(ptid1,NULL);
-        pthread_join(ctid1,NULL);
-        pthread_join(ptid2,NULL);
-        
-        return 0;
+    int item;
+    int i;
+
+    for (i = 1; i <= 10; i++)
+    {
+        item = i * 10;
+
+        /* Wait for empty space */
+        sem_wait(&empty);
+
+        pthread_mutex_lock(&mutex);
+
+        buffer[in] = item;
+
+        printf("Producer produced: %d at position %d\n",
+               item, in);
+
+        in = (in + 1) % BUFFER_SIZE;
+
+        pthread_mutex_unlock(&mutex);
+
+        /* Signal available item */
+        sem_post(&full);
+
+        sleep(1);
+    }
+
+    pthread_exit(NULL);
 }
 
-        void *producer()
-        {
-                int ptid;
-                while(1)
-                {
-                        item=in;
-                        sem_wait(&sh.empty);
-                        sem_wait(&mutex);
-                       
-                       
-                        sh.buff[in++]=item;
-                         printf("\nproducer thread id and producer item:%d,%d\n", syscall(SYS_gettid),item);
-                        sem_post(&mutex);
-                        sem_post(&sh.full);
-                        sleep(2);
-                }
-        }
-        
-        void *consumer()
-        {
-                int ctid;
-               //sleep(1);
-                while(1)
-                {
-                        while(out<=in)
-                        {
-                             sem_wait(&sh.full);
-                             sem_wait(&mutex); 
-                             item=sh.buff[out++];
-                             printf("\nconsumer thread id and consumer item:%d,%d\n",syscall(SYS_gettid),item);
-                                    
-                            sem_post(&mutex);
-                            sem_post(&sh.empty);
-                                    sleep(2);
-                        }
-                }
-        }
-        
-        
-        
-        /*output
-        gcc g3.c -o g3 -pthread
-        ./g3
+/* Consumer Function */
+void *consumer(void *arg)
+{
+    int item;
+    int i;
 
-producer thread id and producer item:3599,0
+    for (i = 1; i <= 10; i++)
+    {
+        /* Wait for available item */
+        sem_wait(&full);
 
-producer thread id and producer item:3598,1
+        pthread_mutex_lock(&mutex);
 
-consumer thread id and consumer item:3600,0
+        item = buffer[out];
 
-producer thread id and producer item:3599,2
+        printf("Consumer consumed: %d from position %d\n",
+               item, out);
 
-producer thread id and producer item:3598,3
+        out = (out + 1) % BUFFER_SIZE;
 
-consumer thread id and consumer item:3600,1
+        pthread_mutex_unlock(&mutex);
 
-producer thread id and producer item:3599,4
+        /* Signal empty space */
+        sem_post(&empty);
 
-producer thread id and producer item:3598,5
+        sleep(2);
+    }
 
-consumer thread id and consumer item:3600,2
+    pthread_exit(NULL);
+}
 
-producer thread id and producer item:3599,6
+/* Main Function */
+int main()
+{
+    pthread_t producer_thread;
+    pthread_t consumer_thread;
 
-producer thread id and producer item:3598,7
+    /* Initialize semaphores */
+    sem_init(&empty, 0, BUFFER_SIZE);
+    sem_init(&full, 0, 0);
 
-consumer thread id and consumer item:3600,3
+    /* Initialize mutex */
+    pthread_mutex_init(&mutex, NULL);
 
-producer thread id and producer item:3599,8
+    printf("========================================\n");
+    printf("       PRODUCER-CONSUMER PROBLEM\n");
+    printf("========================================\n\n");
 
-consumer thread id and consumer item:3600,4
-*/
-              
+    /* Create Producer Thread */
+    pthread_create(&producer_thread, NULL, producer, NULL);
+
+    /* Create Consumer Thread */
+    pthread_create(&consumer_thread, NULL, consumer, NULL);
+
+    /* Wait for threads to finish */
+    pthread_join(producer_thread, NULL);
+    pthread_join(consumer_thread, NULL);
+
+    /* Destroy semaphores and mutex */
+    sem_destroy(&empty);
+    sem_destroy(&full);
+    pthread_mutex_destroy(&mutex);
+
+    printf("\n========================================\n");
+    printf("Producer and Consumer completed.\n");
+    printf("========================================\n");
+
+    return 0;
+}
